@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ぷよぷよ</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: #87CEEB;
+            font-family: Arial, sans-serif;
+        }
+        
+        body.unchi-mode {
+            background-color: #8B4513;
+        }
+        
+        #gameContainer {
+            text-align: center;
+            background-color: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            position: relative;
+        }
+        
+        #gameContainer.unchi-mode {
+            background-color: #D2691E;
+        }
+        
+        #gameCanvas {
+            border: 3px solid #333;
+            background-color: #F0F0F0;
+            display: block;
+            margin: 10px auto;
+        }
+        
+        .unchi-mode #gameCanvas {
+            border-color: #654321;
+            background-color: #FFF8DC;
+        }
+        
+        #score {
+            font-size: 24px;
+            font-weight: bold;
+            color: #333;
+            margin: 10px 0;
+        }
+        
+        .unchi-mode #score {
+            color: #FFFF00;
+        }
+        
+        #gameOver {
+            display: none;
+            font-size: 28px;
+            color: #FF0000;
+            font-weight: bold;
+            margin: 20px 0;
+        }
+        
+        .unchi-mode #gameOver {
+            color: #FF6B6B;
+        }
+        
+        button {
+            font-size: 18px;
+            padding: 10px 20px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        
+        button:hover {
+            background-color: #45a049;
+        }
+        
+        .unchi-mode button {
+            background-color: #654321;
+        }
+        
+        .unchi-mode button:hover {
+            background-color: #8B4513;
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+        
+        .unchi-mode h1 {
+            color: #FFFF00;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+        
+        .controls {
+            color: #666;
+        }
+        
+        .unchi-mode .controls {
+            color: #FFE4B5;
+        }
+        
+        .ranking {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #f0f0f0;
+            border-radius: 8px;
+            display: none;
+        }
+        
+        .unchi-mode .ranking {
+            background-color: #A0522D;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+            display: block;
+        }
+        
+        .ranking h3 {
+            margin: 0 0 10px 0;
+            color: #333;
+        }
+        
+        .unchi-mode .ranking h3 {
+            color: #FFD700;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+        }
+        
+        .rank-item {
+            font-size: 18px;
+            margin: 5px 0;
+            color: #333;
+        }
+        
+        .unchi-mode .rank-item {
+            color: #FFF;
+            font-weight: bold;
+        }
+        
+        .unchi-mode .rank-item .rank-score {
+            color: #FFD700;
+        }
+        
+        .unchi-mode .rank-item .rank-name {
+            color: #FFA500;
+            margin-left: 10px;
+        }
+        
+        #moriEffect {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 60px;
+            color: #FFD700;
+            text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.7);
+            font-weight: bold;
+            display: none;
+            z-index: 10;
+            animation: moriPop 1s ease-out;
+        }
+        
+        @keyframes moriPop {
+            0% { transform: translate(-50%, -50%) scale(0); opacity: 1; }
+            50% { transform: translate(-50%, -50%) scale(1.5); }
+            100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <h1 id="gameTitle">ぷよぷよ</h1>
+        <div id="score">スコア: 0</div>
+        <canvas id="gameCanvas" width="300" height="600"></canvas>
+        <div id="moriEffect">もりもり！</div>
+        <div id="gameOver">ゲームオーバー！</div>
+        <div>
+            <button onclick="startGame()">スタート</button>
+            <button onclick="resetGame()">リセット</button>
+        </div>
+        <div class="controls" style="margin-top: 10px;">
+            ← → : 移動　↓ : 高速落下　↑ : 回転
+        </div>
+        <div id="ranking" class="ranking">
+            <h3>💩 もりもりランキング 💩</h3>
+            <div id="rank1" class="rank-item">🥇 1位: <span class="rank-score">880</span>点 <span class="rank-name">つんつん</span></div>
+            <div id="rank2" class="rank-item">🥈 2位: <span class="rank-score">300</span>点 <span class="rank-name">あああ</span></div>
+            <div id="rank3" class="rank-item">🥉 3位: <span class="rank-score">150</span>点 <span class="rank-name">さて</span></div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreElement = document.getElementById('score');
+        const gameOverElement = document.getElementById('gameOver');
+        
+        const GRID_WIDTH = 6;
+        const GRID_HEIGHT = 12;
+        const CELL_SIZE = 50;
+        const DROP_SPEED = 500;
+        
+        let grid = [];
+        let currentPuyo = null;
+        let score = 0;
+        let gameRunning = false;
+        let lastDropTime = 0;
+        let soundEnabled = true; // 最初から音有効
+        let isUnchiMode = false;
+        let rankings = [
+            {score: 880, name: 'つんつん'},
+            {score: 300, name: 'あああ'},
+            {score: 150, name: 'さて'}
+        ]; // ランキングデータ（メモリ内で管理）
+        
+        // 音声システムの初期化
+        let audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        
+        // 通常のぷよの色
+        const NORMAL_PUYO_COLORS = [
+            '#FF0000', // 赤
+            '#0000FF', // 青
+            '#FFFF00', // 黄
+            '#00FF00', // 緑
+            '#FF00FF'  // 紫
+        ];
+        
+        // うんちの種類
+        const UNCHI_TYPES = [
+            { emoji: '💩', hue: 0 },      // 通常
+            { emoji: '💩', hue: 180 },    // 青っぽい
+            { emoji: '💩', hue: 90 },     // 緑っぽい
+            { emoji: '💩', hue: 270 },    // 紫っぽい
+        ];
+        
+        function playSound(type) {
+            if (!soundEnabled || !audioContext) return;
+            
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            const currentTime = audioContext.currentTime;
+            
+            switch(type) {
+                case 'drop':
+                    // プリッ音
+                    const noise = audioContext.createOscillator();
+                    const noiseGain = audioContext.createGain();
+                    noise.connect(noiseGain);
+                    noiseGain.connect(audioContext.destination);
+                    
+                    oscillator.type = 'sine';
+                    oscillator.frequency.setValueAtTime(200, currentTime);
+                    oscillator.frequency.exponentialRampToValueAtTime(100, currentTime + 0.05);
+                    gainNode.gain.setValueAtTime(0.4, currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, currentTime + 0.1);
+                    
+                    noise.type = 'sawtooth';
+                    noise.frequency.setValueAtTime(50, currentTime);
+                    noiseGain.gain.setValueAtTime(0.2, currentTime);
+                    noiseGain.gain.exponentialRampToValueAtTime(0.01, currentTime + 0.05);
+                    
+                    oscillator.start(currentTime);
+                    oscillator.stop(currentTime + 0.1);
+                    noise.start(currentTime);
+                    noise.stop(currentTime + 0.05);
+                    break;
+                    
+                case 'clear':
+                    // 水洗音
+                    const whiteNoise = audioContext.createBufferSource();
+                    const noiseBuffer = audioContext.createBuffer(1, audioContext.sampleRate * 1.5, audioContext.sampleRate);
+                    const noiseData = noiseBuffer.getChannelData(0);
+                    
+                    for (let i = 0; i < noiseData.length; i++) {
+                        noiseData[i] = Math.random() * 2 - 1;
+                    }
+                    
+                    whiteNoise.buffer = noiseBuffer;
+                    
+                    const filter = audioContext.createBiquadFilter();
+                    filter.type = 'bandpass';
+                    filter.frequency.setValueAtTime(1000, currentTime);
+                    filter.frequency.exponentialRampToValueAtTime(300, currentTime + 1.5);
+                    filter.Q.value = 2;
+                    
+                    const waterGain = audioContext.createGain();
+                    waterGain.gain.setValueAtTime(0, currentTime);
+                    waterGain.gain.linearRampToValueAtTime(0.6, currentTime + 0.2);
+                    waterGain.gain.linearRampToValueAtTime(0.3, currentTime + 0.8);
+                    waterGain.gain.exponentialRampToValueAtTime(0.01, currentTime + 1.5);
+                    
+                    whiteNoise.connect(filter);
+                    filter.connect(waterGain);
+                    waterGain.connect(audioContext.destination);
+                    
+                    whiteNoise.start(currentTime);
+                    whiteNoise.stop(currentTime + 1.5);
+                    break;
+                    
+                case 'move':
+                    oscillator.frequency.setValueAtTime(300, currentTime);
+                    gainNode.gain.setValueAtTime(0.1, currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, currentTime + 0.05);
+                    oscillator.start(currentTime);
+                    oscillator.stop(currentTime + 0.05);
+                    break;
+                    
+                case 'rotate':
+                    oscillator.frequency.setValueAtTime(400, currentTime);
+                    oscillator.frequency.exponentialRampToValueAtTime(600, currentTime + 0.1);
+                    gainNode.gain.setValueAtTime(0.2, currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, currentTime + 0.1);
+                    oscillator.start(currentTime);
+                    oscillator.stop(currentTime + 0.1);
+                    break;
+                    
+                case 'gameover':
+                    // ぶりぶり音
+                    const buriCount = 4;
+                    for (let i = 0; i < buriCount; i++) {
+                        const buriOsc = audioContext.createOscillator();
+                        const buriGain = audioContext.createGain();
+                        const buriFilter = audioContext.createBiquadFilter();
+                        
+                        buriOsc.type = 'sawtooth';
+                        buriOsc.frequency.setValueAtTime(60, currentTime + i * 0.15);
+                        buriOsc.frequency.exponentialRampToValueAtTime(30, currentTime + i * 0.15 + 0.12);
+                        
+                        buriFilter.type = 'lowpass';
+                        buriFilter.frequency.value = 200;
+                        buriFilter.Q.value = 10;
+                        
+                        buriGain.gain.setValueAtTime(0, currentTime + i * 0.15);
+                        buriGain.gain.linearRampToValueAtTime(0.6, currentTime + i * 0.15 + 0.02);
+                        buriGain.gain.exponentialRampToValueAtTime(0.01, currentTime + i * 0.15 + 0.12);
+                        
+                        buriOsc.connect(buriFilter);
+                        buriFilter.connect(buriGain);
+                        buriGain.connect(audioContext.destination);
+                        
+                        buriOsc.start(currentTime + i * 0.15);
+                        buriOsc.stop(currentTime + i * 0.15 + 0.12);
+                    }
+                    break;
+            }
+        }
+        
+        class Puyo {
+            constructor(x, y, type) {
+                this.x = x;
+                this.y = y;
+                this.type = type;
+                this.falling = true;
+            }
+            
+            draw() {
+                const centerX = this.x * CELL_SIZE + CELL_SIZE / 2;
+                const centerY = this.y * CELL_SIZE + CELL_SIZE / 2;
+                
+                if (!isUnchiMode) {
+                    // 通常のぷよを描画
+                    ctx.fillStyle = this.type;
+                    ctx.beginPath();
+                    ctx.arc(centerX, centerY, CELL_SIZE / 2 - 5, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    // ハイライト
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+                    ctx.beginPath();
+                    ctx.arc(centerX - 8, centerY - 8, 8, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    // 影
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+                    ctx.beginPath();
+                    ctx.arc(centerX + 3, centerY + 3, CELL_SIZE / 2 - 7, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    // うんちを描画
+                    ctx.save();
+                    
+                    if (this.type.hue !== 0) {
+                        ctx.filter = `hue-rotate(${this.type.hue}deg) brightness(1.2)`;
+                    }
+                    
+                    ctx.font = '35px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(this.type.emoji, centerX, centerY);
+                    
+                    ctx.restore();
+                }
+            }
+        }
+        
+        class PuyoPair {
+            constructor() {
+                this.main = new Puyo(Math.floor(GRID_WIDTH / 2), 0, this.getRandomType());
+                this.sub = new Puyo(Math.floor(GRID_WIDTH / 2), 1, this.getRandomType());
+                this.rotation = 0;
+            }
+            
+            getRandomType() {
+                if (!isUnchiMode) {
+                    return NORMAL_PUYO_COLORS[Math.floor(Math.random() * NORMAL_PUYO_COLORS.length)];
+                } else {
+                    return UNCHI_TYPES[Math.floor(Math.random() * UNCHI_TYPES.length)];
+                }
+            }
+            
+            rotate() {
+                const cx = this.main.x;
+                const cy = this.main.y;
+                
+                const dx = this.sub.x - cx;
+                const dy = this.sub.y - cy;
+                
+                const newDx = -dy;
+                const newDy = dx;
+                
+                const newX = cx + newDx;
+                const newY = cy + newDy;
+                
+                if (newX >= 0 && newX < GRID_WIDTH && newY >= 0 && newY < GRID_HEIGHT &&
+                    !grid[newY][newX]) {
+                    this.sub.x = newX;
+                    this.sub.y = newY;
+                    playSound('rotate');
+                }
+            }
+            
+            moveLeft() {
+                if (this.canMove(-1, 0)) {
+                    this.main.x--;
+                    this.sub.x--;
+                    playSound('move');
+                }
+            }
+            
+            moveRight() {
+                if (this.canMove(1, 0)) {
+                    this.main.x++;
+                    this.sub.x++;
+                    playSound('move');
+                }
+            }
+            
+            moveDown() {
+                if (this.canMove(0, 1)) {
+                    this.main.y++;
+                    this.sub.y++;
+                    return true;
+                }
+                return false;
+            }
+            
+            canMove(dx, dy) {
+                const newMainX = this.main.x + dx;
+                const newMainY = this.main.y + dy;
+                const newSubX = this.sub.x + dx;
+                const newSubY = this.sub.y + dy;
+                
+                return newMainX >= 0 && newMainX < GRID_WIDTH &&
+                       newSubX >= 0 && newSubX < GRID_WIDTH &&
+                       newMainY < GRID_HEIGHT && newSubY < GRID_HEIGHT &&
+                       (!grid[newMainY] || !grid[newMainY][newMainX]) &&
+                       (!grid[newSubY] || !grid[newSubY][newSubX]);
+            }
+            
+            place() {
+                if (this.main.y >= 0) grid[this.main.y][this.main.x] = this.main;
+                if (this.sub.y >= 0) grid[this.sub.y][this.sub.x] = this.sub;
+            }
+        }
+        
+        function initGrid() {
+            grid = [];
+            for (let y = 0; y < GRID_HEIGHT; y++) {
+                grid[y] = new Array(GRID_WIDTH).fill(null);
+            }
+        }
+        
+        function updateRanking(newScore) {
+            // 新しいスコアがランキングに入るか確認
+            if (newScore > rankings[2].score) {
+                // ランクイン効果音
+                if (soundEnabled && audioContext) {
+                    const osc = audioContext.createOscillator();
+                    const gain = audioContext.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioContext.destination);
+                    
+                    osc.frequency.setValueAtTime(800, audioContext.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(1600, audioContext.currentTime + 0.3);
+                    gain.gain.setValueAtTime(0.3, audioContext.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+                    
+                    osc.start();
+                    osc.stop(audioContext.currentTime + 0.3);
+                }
+                
+                // 名前入力を促す
+                setTimeout(() => {
+                    let playerName = prompt('🎉 ランクイン！お名前を入力してください（最大10文字）:');
+                    if (!playerName || playerName.trim() === '') {
+                        playerName = '名無しさん';
+                    } else {
+                        playerName = playerName.trim().substring(0, 10);
+                    }
+                    
+                    // ランキングに追加
+                    rankings.push({score: newScore, name: playerName});
+                    rankings.sort((a, b) => b.score - a.score);
+                    rankings = rankings.slice(0, 3); // 上位3位まで
+                    
+                    // ランキング表示を更新
+                    document.querySelector('#rank1 .rank-score').textContent = rankings[0].score;
+                    document.querySelector('#rank1 .rank-name').textContent = rankings[0].name;
+                    document.querySelector('#rank2 .rank-score').textContent = rankings[1].score;
+                    document.querySelector('#rank2 .rank-name').textContent = rankings[1].name;
+                    document.querySelector('#rank3 .rank-score').textContent = rankings[2].score;
+                    document.querySelector('#rank3 .rank-name').textContent = rankings[2].name;
+                }, 100);
+            }
+        }
+        
+        function drawGrid() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // グリッドの線
+            ctx.strokeStyle = '#DDD';
+            ctx.lineWidth = 1;
+            for (let x = 0; x <= GRID_WIDTH; x++) {
+                ctx.beginPath();
+                ctx.moveTo(x * CELL_SIZE, 0);
+                ctx.lineTo(x * CELL_SIZE, GRID_HEIGHT * CELL_SIZE);
+                ctx.stroke();
+            }
+            for (let y = 0; y <= GRID_HEIGHT; y++) {
+                ctx.beginPath();
+                ctx.moveTo(0, y * CELL_SIZE);
+                ctx.lineTo(GRID_WIDTH * CELL_SIZE, y * CELL_SIZE);
+                ctx.stroke();
+            }
+            
+            // ぷよを描画
+            for (let y = 0; y < GRID_HEIGHT; y++) {
+                for (let x = 0; x < GRID_WIDTH; x++) {
+                    if (grid[y][x]) {
+                        grid[y][x].draw();
+                    }
+                }
+            }
+            
+            // 現在のぷよを描画
+            if (currentPuyo) {
+                currentPuyo.main.draw();
+                currentPuyo.sub.draw();
+            }
+        }
+        
+        function checkConnections() {
+            const visited = Array(GRID_HEIGHT).fill(null).map(() => Array(GRID_WIDTH).fill(false));
+            const toRemove = [];
+            
+            for (let y = 0; y < GRID_HEIGHT; y++) {
+                for (let x = 0; x < GRID_WIDTH; x++) {
+                    if (grid[y][x] && !visited[y][x]) {
+                        const connected = [];
+                        const type = grid[y][x].type;
+                        
+                        function dfs(cy, cx) {
+                            if (cy < 0 || cy >= GRID_HEIGHT || cx < 0 || cx >= GRID_WIDTH ||
+                                visited[cy][cx] || !grid[cy][cx]) {
+                                return;
+                            }
+                            
+                            const currentType = grid[cy][cx].type;
+                            let isSameType = false;
+                            
+                            if (!isUnchiMode) {
+                                isSameType = currentType === type;
+                            } else {
+                                isSameType = currentType.hue === type.hue;
+                            }
+                            
+                            if (!isSameType) return;
+                            
+                            visited[cy][cx] = true;
+                            connected.push({y: cy, x: cx});
+                            
+                            dfs(cy - 1, cx);
+                            dfs(cy + 1, cx);
+                            dfs(cy, cx - 1);
+                            dfs(cy, cx + 1);
+                        }
+                        
+                        dfs(y, x);
+                        
+                        if (connected.length >= 4) {
+                            toRemove.push(...connected);
+                        }
+                    }
+                }
+            }
+            
+            if (toRemove.length > 0) {
+                playSound('clear');
+                toRemove.forEach(pos => {
+                    grid[pos.y][pos.x] = null;
+                });
+                score += toRemove.length * 10;
+                scoreElement.textContent = `スコア: ${score}`;
+                
+                // もりもりエフェクト（8個以上消したとき）
+                if (toRemove.length >= 8 && isUnchiMode) {
+                    const moriEffect = document.getElementById('moriEffect');
+                    moriEffect.style.display = 'block';
+                    setTimeout(() => {
+                        moriEffect.style.display = 'none';
+                    }, 1000);
+                }
+                
+                applyGravity();
+                
+                setTimeout(() => checkConnections(), 300);
+            }
+        }
+        
+        function applyGravity() {
+            for (let x = 0; x < GRID_WIDTH; x++) {
+                let writePos = GRID_HEIGHT - 1;
+                for (let y = GRID_HEIGHT - 1; y >= 0; y--) {
+                    if (grid[y][x]) {
+                        if (y !== writePos) {
+                            grid[writePos][x] = grid[y][x];
+                            grid[writePos][x].y = writePos;
+                            grid[y][x] = null;
+                        }
+                        writePos--;
+                    }
+                }
+            }
+        }
+        
+        function gameLoop(currentTime) {
+            if (!gameRunning) return;
+            
+            if (currentTime - lastDropTime > DROP_SPEED) {
+                if (currentPuyo) {
+                    if (!currentPuyo.moveDown()) {
+                        playSound('drop');
+                        currentPuyo.place();
+                        checkConnections();
+                        
+                        if (grid[1][Math.floor(GRID_WIDTH / 2)]) {
+                            gameOver();
+                            return;
+                        }
+                        
+                        currentPuyo = new PuyoPair();
+                    }
+                }
+                lastDropTime = currentTime;
+            }
+            
+            drawGrid();
+            requestAnimationFrame(gameLoop);
+        }
+        
+        function gameOver() {
+            gameRunning = false;
+            playSound('gameover');
+            gameOverElement.style.display = 'block';
+            
+            // ランキング更新
+            updateRanking(score);
+        }
+        
+        function startGame() {
+            if (gameRunning) return;
+            
+            // 音声コンテキストを再開（ブラウザのポリシー対応）
+            if (audioContext.state === 'suspended') {
+                audioContext.resume();
+            }
+            
+            if (!isUnchiMode) {
+                // 即座にうんちモードに切り替え
+                isUnchiMode = true;
+                document.body.classList.add('unchi-mode');
+                document.getElementById('gameContainer').classList.add('unchi-mode');
+                document.getElementById('gameTitle').innerHTML = '💩 うんちぷよ 💩';
+                
+                // ランキングを表示
+                document.getElementById('ranking').style.display = 'block';
+                
+                for (let y = 0; y < GRID_HEIGHT; y++) {
+                    for (let x = 0; x < GRID_WIDTH; x++) {
+                        if (grid[y][x]) {
+                            const colorIndex = NORMAL_PUYO_COLORS.indexOf(grid[y][x].type);
+                            if (colorIndex !== -1 && colorIndex < UNCHI_TYPES.length) {
+                                grid[y][x].type = UNCHI_TYPES[colorIndex];
+                            } else {
+                                grid[y][x].type = UNCHI_TYPES[0];
+                            }
+                        }
+                    }
+                }
+                drawGrid();
+            }
+            
+            gameRunning = true;
+            gameOverElement.style.display = 'none';
+            currentPuyo = new PuyoPair();
+            requestAnimationFrame(gameLoop);
+        }
+        
+        function resetGame() {
+            gameRunning = false;
+            score = 0;
+            scoreElement.textContent = `スコア: ${score}`;
+            gameOverElement.style.display = 'none';
+            initGrid();
+            currentPuyo = null;
+            
+            if (isUnchiMode) {
+                isUnchiMode = false;
+                document.body.classList.remove('unchi-mode');
+                document.getElementById('gameContainer').classList.remove('unchi-mode');
+                document.getElementById('gameTitle').innerHTML = 'ぷよぷよ';
+                document.getElementById('ranking').style.display = 'none';
+            }
+            
+            drawGrid();
+        }
+        
+        document.addEventListener('keydown', (e) => {
+            if (!gameRunning || !currentPuyo) return;
+            
+            switch(e.key) {
+                case 'ArrowLeft':
+                    currentPuyo.moveLeft();
+                    break;
+                case 'ArrowRight':
+                    currentPuyo.moveRight();
+                    break;
+                case 'ArrowDown':
+                    currentPuyo.moveDown();
+                    break;
+                case 'ArrowUp':
+                    currentPuyo.rotate();
+                    break;
+            }
+            drawGrid();
+        });
+        
+        // 初期化
+        initGrid();
+        drawGrid();
+        
+        // ランキングの初期表示
+        document.querySelector('#rank1 .rank-score').textContent = rankings[0].score;
+        document.querySelector('#rank1 .rank-name').textContent = rankings[0].name;
+        document.querySelector('#rank2 .rank-score').textContent = rankings[1].score;
+        document.querySelector('#rank2 .rank-name').textContent = rankings[1].name;
+        document.querySelector('#rank3 .rank-score').textContent = rankings[2].score;
+        document.querySelector('#rank3 .rank-name').textContent = rankings[2].name;
+    </script>
+</body>
+</html>
